@@ -51,6 +51,8 @@ export interface DialogField {
   placeholder?: string
   /** Choices for a `select` field. */
   options?: { value: string; label: string }[]
+  /** Adds a search box above a `select` field's choices. */
+  searchable?: boolean
 }
 
 export interface DialogRequest {
@@ -211,7 +213,19 @@ export function useRepositoryController() {
         confirmDiscard: (title, onConfirm) =>
           setDialog({ title, description: 'This cannot be undone.', fields: [], confirmLabel: 'Discard', danger: true, onSubmit: onConfirm })
       }),
-      remoteBranch: new RemoteBranchPresenter(kraft, { run, notify }),
+      remoteBranch: new RemoteBranchPresenter(kraft, {
+        run,
+        notify,
+        confirm: (confirmation, onConfirm) =>
+          setDialog({
+            title: confirmation.title,
+            description: confirmation.description,
+            fields: [],
+            confirmLabel: confirmation.confirmLabel,
+            danger: true,
+            onSubmit: onConfirm
+          })
+      }),
       squash: new SquashPresenter(kraft, {
         run,
         notify,
@@ -234,7 +248,16 @@ export function useRepositoryController() {
           setDialog({
             title: choice.title,
             description: choice.description,
-            fields: [{ name: 'target', label: choice.label, type: 'select', initial: choice.initial, options: choice.options }],
+            fields: [
+              {
+                name: 'target',
+                label: choice.label,
+                type: 'select',
+                initial: choice.initial,
+                options: choice.options,
+                searchable: choice.searchable
+              }
+            ],
             confirmLabel: choice.confirmLabel,
             onSubmit: ({ target }) => onChoose(String(target))
           })

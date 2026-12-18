@@ -1,6 +1,7 @@
 import type { FileChangeStatus } from '../domain/entities'
 import { gitFlowBranchTypes } from '../domain/gitFlow'
 import { hostingProviders } from '../domain/hostingProvider'
+import { resetModes } from '../domain/reset'
 import type { IpcMethod } from './ipcContract'
 
 /**
@@ -82,12 +83,16 @@ const argumentRules: Record<IpcMethod, readonly Rule[]> = {
   resolveMergeConflict: [isString, nullable(isString)],
   checkoutBranch: [isString],
   checkoutRemoteBranch: [isString],
+  checkoutCommit: [isString],
+  resetBranchToRemote: [isString],
   createBranch: [isString, isString],
   deleteBranch: [isString, isBoolean],
   deleteRemoteBranch: [isString],
   mergeIntoCurrent: [isString],
   rebaseCurrentOnto: [isString],
   cherryPick: [isString],
+  revertCommit: [isString],
+  resetCurrentBranch: [isString, oneOf(...resetModes)],
   squashPlan: [arrayOf(isString)],
   squashCommits: [arrayOf(isString), isString],
   stash: [isString],

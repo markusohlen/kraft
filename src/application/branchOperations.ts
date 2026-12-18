@@ -57,6 +57,25 @@ export async function checkoutRemoteBranch(repository: GitRepository, remoteBran
   return { ...result, ...stash, fastForwarded: behind }
 }
 
+/**
+ * Throws away a local branch's own commits by pointing it at its remote branch, such as after a rebase
+ * that is not wanted after all. The remote branch is fetched first, so it is reset to the newest commits.
+ * Uncommitted changes on the checked-out branch are stashed and put back afterwards.
+ */
+export async function resetBranchToRemote(repository: GitRepository, remoteBranch: string): Promise<AutoStashResult> {
+  const name = splitRemoteBranch(remoteBranch, await repository.remotes())
+  if (!name) throw new Error(`"${remoteBranch}" is not a remote branch`)
+  if (!(await repository.branchExists(name.branch))) throw new Error(`There is no local branch ${name.branch} to reset`)
+  await repository.fetchBranch(name.remote, name.branch)
+  if ((await repository.currentBranch()) !== name.branch) {
+    await repository.moveBranch(name.branch, remoteBranch)
+    return { stashMessage: null }
+  }
+  return withAutoStash(repository, autoStashMessages.reset(name.branch, remoteBranch), 'pop', () =>
+    repository.reset(remoteBranch, 'hard')
+  )
+}
+
 export async function createAndCheckoutBranch(
   repository: GitRepository,
   name: string,

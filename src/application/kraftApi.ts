@@ -2,6 +2,7 @@ import type { CommitGraph } from '../domain/commitGraph'
 import type { DiffOptions } from '../domain/diff'
 import type { Branch, FileChange, Stash, WorkingTreeStatus } from '../domain/entities'
 import type { GitFlowBranch, GitFlowBranchType, GitFlowConfig } from '../domain/gitFlow'
+import type { ResetMode } from '../domain/reset'
 import type { AutoStashResult } from './autoStash'
 import type { RemoteCheckoutResult } from './branchOperations'
 import type { MergeConflict } from './conflictOperations'
@@ -63,6 +64,10 @@ export interface KraftApi {
   checkoutBranch(branch: string): Promise<AutoStashResult>
   /** Fetches the remote branch, then checks out its local branch and fast-forwards it when it is behind. */
   checkoutRemoteBranch(remoteBranch: string): Promise<RemoteCheckoutResult>
+  /** Checks out a commit without a branch (a detached HEAD). */
+  checkoutCommit(sha: string): Promise<AutoStashResult>
+  /** Fetches the remote branch and points its local branch at it, dropping the local branch's own commits. */
+  resetBranchToRemote(remoteBranch: string): Promise<AutoStashResult>
   createBranch(name: string, startPoint: string): Promise<AutoStashResult>
   deleteBranch(branch: string, force: boolean): Promise<void>
   /** Deletes a branch such as `origin/feature/x` from its remote, for everyone. */
@@ -70,6 +75,10 @@ export interface KraftApi {
   mergeIntoCurrent(branch: string): Promise<AutoStashResult>
   rebaseCurrentOnto(onto: string): Promise<AutoStashResult>
   cherryPick(sha: string): Promise<AutoStashResult>
+  /** Commits the opposite of a commit's changes on top of HEAD. */
+  revertCommit(sha: string): Promise<AutoStashResult>
+  /** Moves the checked-out branch to a commit, keeping its changes staged (soft), unstaged (mixed) or not at all (hard). */
+  resetCurrentBranch(sha: string, mode: ResetMode): Promise<void>
   /** Checks that consecutive commits on the checked-out branch can be squashed, before asking for the message. */
   squashPlan(shas: string[]): Promise<SquashPlan>
   squashCommits(shas: string[], message: string): Promise<SquashResult>
@@ -117,12 +126,16 @@ export const kraftMethods: readonly KraftMethod[] = [
   'resolveMergeConflict',
   'checkoutBranch',
   'checkoutRemoteBranch',
+  'checkoutCommit',
+  'resetBranchToRemote',
   'createBranch',
   'deleteBranch',
   'deleteRemoteBranch',
   'mergeIntoCurrent',
   'rebaseCurrentOnto',
   'cherryPick',
+  'revertCommit',
+  'resetCurrentBranch',
   'squashPlan',
   'squashCommits',
   'stash',

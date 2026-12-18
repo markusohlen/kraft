@@ -25,6 +25,8 @@ describe('GitCliRepository option-injection hardening', () => {
     const author = { name: 'A', email: 'a@x', date: '2026-01-01T00:00:00Z' }
     await expect(repo.repository.commitTree('--output=pwned.txt', null, 'm', author)).rejects.toThrow('not a valid commit id')
     await expect(repo.repository.rebaseOnto('abc1234', '--output=pwned.txt')).rejects.toThrow('not a valid commit id')
+    await expect(repo.repository.revert('--output=pwned.txt', null)).rejects.toThrow('not a valid commit id')
+    await expect(repo.repository.checkoutDetached('--output=pwned.txt')).rejects.toThrow('not a valid commit id')
   })
 
   it('rejects an option-like branch or ref name', async () => {
@@ -37,12 +39,15 @@ describe('GitCliRepository option-injection hardening', () => {
     // `--end-of-options` makes git try to resolve `--output=…` as a ref and fail, rather than act on an option.
     for (const merge of [
       () => repo.repository.merge('--output=pwned.txt', { noFastForward: false }),
-      () => repo.repository.fastForward('--output=pwned.txt')
+      () => repo.repository.fastForward('--output=pwned.txt'),
+      () => repo.repository.reset('--output=pwned.txt', 'hard')
     ]) {
       const error = await merge().catch((e: Error) => e)
       expect(error).toBeInstanceOf(Error)
       expect((error as Error).message).not.toContain('not a valid')
     }
+    // git itself names the value as an object it could not find, so it was read as a ref.
+    await expect(repo.repository.moveBranch('topic', '--output=pwned.txt')).rejects.toThrow("not a valid object name: '--output=pwned.txt'")
   })
 
   it('does not run an upload-pack command passed as the remote to fetch', async () => {

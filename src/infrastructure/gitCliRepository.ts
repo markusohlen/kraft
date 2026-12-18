@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { DiffOptions } from '../domain/diff'
 import type { Branch, Commit, FileChange, Stash, WorkingTreeStatus } from '../domain/entities'
+import { resetModes, type ResetMode } from '../domain/reset'
 import type { CommitAuthor, CommitSearchField, ConflictVersions, GitRepository, GitRepositoryFactory, MergeOptions } from '../application/ports'
 import { GitCommandError, runGit, type GitCommandOptions } from './gitCommand'
 import {
@@ -311,6 +312,10 @@ export class GitCliRepository implements GitRepository {
     await this.git(['checkout', '-b', assertRef(localName), '--track', assertRef(remoteBranch)])
   }
 
+  async checkoutDetached(sha: string): Promise<void> {
+    await this.git(['checkout', '--detach', assertSha(sha), '--'])
+  }
+
   async aheadBehind(branch: string, other: string): Promise<{ ahead: number; behind: number }> {
     const range = `${assertRef(branch)}...${assertRef(other)}`
     const [ahead, behind] = (await this.git(['rev-list', '--left-right', '--count', endOfOptions, range])).trim().split(/\s+/)
@@ -327,6 +332,16 @@ export class GitCliRepository implements GitRepository {
 
   async deleteBranch(name: string, force: boolean): Promise<void> {
     await this.git(['branch', force ? '-D' : '-d', endOfOptions, name])
+  }
+
+  async moveBranch(name: string, target: string): Promise<void> {
+    await this.git(['branch', '--force', endOfOptions, name, target])
+  }
+
+  async reset(target: string, mode: ResetMode): Promise<void> {
+    if (!resetModes.includes(mode)) throw new Error(`"${mode}" is not a reset mode`)
+    // The trailing `--` makes git read `target` as a commit, never as a path.
+    await this.git(['reset', '-q', `--${mode}`, endOfOptions, target, '--'])
   }
 
   async deleteRemoteBranch(remote: string, branch: string): Promise<void> {
@@ -363,6 +378,14 @@ export class GitCliRepository implements GitRepository {
 
   async abortCherryPick(): Promise<void> {
     await this.git(['cherry-pick', '--abort'])
+  }
+
+  async revert(sha: string, mainline: number | null): Promise<void> {
+    await this.git(['revert', '--no-edit', ...(mainline === null ? [] : ['-m', String(mainline)]), endOfOptions, assertSha(sha)])
+  }
+
+  isRevertInProgress(): Promise<boolean> {
+    return this.refExists('REVERT_HEAD')
   }
 
   async createTag(name: string, message: string): Promise<void> {

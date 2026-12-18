@@ -1,6 +1,8 @@
 import type { MouseEvent } from 'react'
 import { hasDiverged, type Branch, type Commit, type Stash } from '../../domain/entities'
 import { defaultGitFlowConfig, parseGitFlowBranch, type GitFlowBranchType } from '../../domain/gitFlow'
+import { splitRemoteBranch } from '../../domain/remoteBranch'
+import { resetModeDescriptions, resetModes, type ResetMode } from '../../domain/reset'
 import { shortSha } from './format'
 import { kraft } from './kraftClient'
 import type { MenuItem, RepositoryController } from './useRepositoryController'
@@ -69,6 +71,7 @@ export function showLocalBranchMenu(controller: RepositoryController, event: Mou
 export function showRemoteBranchMenu(controller: RepositoryController, event: MouseEvent, remoteBranch: string): void {
   const current = controller.view?.currentBranch ?? 'HEAD'
   openMenu(controller, event, [
+    ...resetToRemoteItem(controller, remoteBranch),
     { label: `Checkout ${remoteBranch}`, onSelect: () => checkoutRemote(controller, remoteBranch) },
     { label: 'Create branch here', onSelect: () => askCreateBranch(controller, remoteBranch) },
     {
@@ -92,13 +95,65 @@ export function showCommitMenu(controller: RepositoryController, event: MouseEve
     ])
     return
   }
+  const isHead = commit.refs.some((ref) => ref.kind === 'head')
   openMenu(controller, event, [
+    ...(isHead ? [] : [{ label: 'Checkout this commit', onSelect: () => checkoutCommit(controller, commit) }]),
     { label: 'Create branch here', onSelect: () => askCreateBranch(controller, commit.sha, shortSha(commit.sha)) },
     ...(view && cherryPick.canCherryPick(commit)
       ? [{ label: 'Cherry pick commit', onSelect: () => void cherryPick.cherryPick(view, commit) }]
       : []),
+    { label: 'Revert commit', onSelect: () => revertCommit(controller, commit) },
+    ...(isHead
+      ? []
+      : [{ label: `Reset ${view?.currentBranch ?? 'HEAD'} to this commit…`, danger: true, onSelect: () => askReset(controller, commit) }]),
     { label: 'Copy commit sha', onSelect: () => void navigator.clipboard.writeText(commit.sha) }
   ])
+}
+
+function checkoutCommit(controller: RepositoryController, commit: Commit): void {
+  const sha = shortSha(commit.sha)
+  void controller.run(`Checking out ${sha}`, () => kraft.checkoutCommit(commit.sha), `Checked out ${sha}; no branch is checked out now`)
+}
+
+function revertCommit(controller: RepositoryController, commit: Commit): void {
+  const sha = shortSha(commit.sha)
+  void controller.run('Reverting', () => kraft.revertCommit(commit.sha), `Reverted ${sha}`)
+}
+
+function askReset(controller: RepositoryController, commit: Commit): void {
+  const branch = controller.view?.currentBranch ?? 'HEAD'
+  const sha = shortSha(commit.sha)
+  controller.ask({
+    title: `Reset ${branch} to ${sha}?`,
+    description: `${branch} is moved to ${sha}. Commits after it are no longer on ${branch}.`,
+    fields: [
+      {
+        name: 'mode',
+        label: 'Changes in those commits and uncommitted changes',
+        type: 'select',
+        initial: 'mixed',
+        options: resetModes.map((mode) => ({ value: mode, label: resetModeDescriptions[mode] }))
+      }
+    ],
+    confirmLabel: 'Reset',
+    danger: true,
+    onSubmit: ({ mode }) =>
+      void controller.run('Resetting', () => kraft.resetCurrentBranch(commit.sha, mode as ResetMode), `Reset ${branch} to ${sha}`)
+  })
+}
+
+/** Offered when a local branch of the same name exists, such as after a rebase that is not wanted after all. */
+function resetToRemoteItem(controller: RepositoryController, remoteBranch: string): MenuItem[] {
+  const view = controller.view
+  const name = view ? splitRemoteBranch(remoteBranch, view.remotes) : null
+  if (!name || !view?.branches.some((branch) => branch.name === name.branch)) return []
+  return [
+    {
+      label: `Reset ${name.branch} to ${remoteBranch}…`,
+      danger: true,
+      onSelect: () => controller.presenters.remoteBranch.askResetToRemote(remoteBranch, name.branch)
+    }
+  ]
 }
 
 export function applyStash(controller: RepositoryController, stash: Stash): void {
