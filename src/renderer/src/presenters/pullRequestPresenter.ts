@@ -1,6 +1,12 @@
 import type { RepositoryView } from '../../../application/kraftApi'
 import type { PullRequestPage } from '../../../application/pullRequestOperations'
-import { defaultPullRequestTarget, pullRequestSource, pullRequestTargets, type PullRequestSource } from '../../../domain/pullRequest'
+import {
+  defaultPullRequestTarget,
+  orderPullRequestTargets,
+  pullRequestSource,
+  pullRequestTargets,
+  type PullRequestSource
+} from '../../../domain/pullRequest'
 import type { OperationView } from './operationView'
 
 export interface PullRequestModel {
@@ -14,6 +20,8 @@ export interface TargetChoice {
   label: string
   options: { value: string; label: string }[]
   initial: string
+  /** Whether the options can be narrowed down by typing, for remotes with many branches. */
+  searchable: boolean
   confirmLabel: string
 }
 
@@ -45,7 +53,8 @@ export class PullRequestPresenter {
       this.view.notify('error', 'This repository has no remote to open a pull request on')
       return
     }
-    const targets = pullRequestTargets(source, repository.remotes, repository.remoteBranches)
+    const gitFlow = repository.gitFlow?.config ?? null
+    const targets = orderPullRequestTargets(pullRequestTargets(source, repository.remotes, repository.remoteBranches), gitFlow)
     if (targets.length === 0) {
       this.view.notify('error', `${source.remote} has no branch that ${branchName} could be merged into`)
       return
@@ -58,7 +67,8 @@ export class PullRequestPresenter {
           (source.push ? ` ${branchName} is pushed to ${source.remote} first.` : ''),
         label: 'Merge into',
         options: targets.map((target) => ({ value: target, label: `${source.remote}/${target}` })),
-        initial: defaultPullRequestTarget(branchName, targets, repository.gitFlow?.config ?? null) ?? targets[0],
+        initial: defaultPullRequestTarget(branchName, targets, gitFlow) ?? targets[0],
+        searchable: true,
         confirmLabel: 'Create pull request'
       },
       (target) => void this.create(branchName, target, source)

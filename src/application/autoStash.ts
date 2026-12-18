@@ -44,6 +44,8 @@ export const autoStashMessages = {
   merge: (branch: string) => `Auto stash before merge of "${branch}"`,
   rebase: (onto: string) => `Auto stash before rebase onto "${onto}"`,
   cherryPick: (commit: string) => `Auto stash before cherry-pick of "${commit}"`,
+  revert: (commit: string) => `Auto stash before revert of "${commit}"`,
+  reset: (branch: string, target: string) => `Auto stash before resetting "${branch}" to "${target}"`,
   pull: (branch: string) => `Auto stash before pull of "${branch}"`,
   squash: (count: number) => `Auto stash before squashing ${count} commits`
 }

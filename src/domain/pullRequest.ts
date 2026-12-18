@@ -114,6 +114,46 @@ export function pullRequestTargets(source: RemoteBranchName, remotes: readonly s
 }
 
 const conventionalTargets = ['main', 'master', 'develop', 'trunk']
+const conventionalDevelopBranches = ['develop', 'dev']
+const conventionalMainBranches = ['main', 'master']
+const conventionalReleasePrefix = 'release/'
+
+/**
+ * Puts the targets most pull requests go to first: the develop branch, then the newest release branch,
+ * then the main branch, followed by every other target in the order given. Git-flow's own branch names
+ * are used when it is set up.
+ */
+export function orderPullRequestTargets(targets: readonly string[], gitFlow: GitFlowConfig | null): string[] {
+  const developNames = gitFlow ? [gitFlow.developBranch] : conventionalDevelopBranches
+  const mainNames = gitFlow ? [gitFlow.mainBranch] : conventionalMainBranches
+  const releasePrefix = gitFlow?.releasePrefix || conventionalReleasePrefix
+  const first = [
+    ...developNames.filter((name) => targets.includes(name)),
+    ...newestRelease(targets, releasePrefix),
+    ...mainNames.filter((name) => targets.includes(name))
+  ]
+  return [...first, ...targets.filter((target) => !first.includes(target))]
+}
+
+function newestRelease(targets: readonly string[], prefix: string): string[] {
+  const releases = targets.filter((target) => target.startsWith(prefix) && target.length > prefix.length)
+  const newest = releases.reduce<string | null>(
+    (best, release) => (best === null || compareVersions(release.slice(prefix.length), best.slice(prefix.length)) > 0 ? release : best),
+    null
+  )
+  return newest ? [newest] : []
+}
+
+/** Compares versions such as `v1.10.0` and `1.9.2` number by number, so 1.10 is newer than 1.9. */
+function compareVersions(left: string, right: string): number {
+  const numbers = (version: string) => (version.match(/\d+/g) ?? []).map(Number)
+  const [a, b] = [numbers(left), numbers(right)]
+  for (let index = 0; index < Math.max(a.length, b.length); index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0)
+    if (difference !== 0) return difference
+  }
+  return left.localeCompare(right)
+}
 
 /**
  * With git-flow, a branch goes where finishing it would merge it first: features into develop, releases

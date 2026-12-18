@@ -4,6 +4,7 @@ import { defaultGitFlowConfig } from '../../src/domain/gitFlow'
 import {
   defaultPullRequestTarget,
   hostedRepositoryFor,
+  orderPullRequestTargets,
   pullRequestSource,
   pullRequestTargets,
   pullRequestUrl
@@ -140,5 +141,47 @@ describe('pull request branches', () => {
     expect(defaultPullRequestTarget('topic', ['develop', 'master'], null)).toBe('master')
     expect(defaultPullRequestTarget('topic', ['staging'], null)).toBe('staging')
     expect(defaultPullRequestTarget('topic', [], null)).toBeNull()
+  })
+})
+
+describe('ordering pull request targets', () => {
+  it('puts develop, the newest release and main first, then the rest as given', () => {
+    const targets = ['feature/a', 'main', 'release/1.2.0', 'develop', 'release/1.10.0', 'release/1.9.3', 'zeta']
+
+    expect(orderPullRequestTargets(targets, null)).toEqual([
+      'develop',
+      'release/1.10.0',
+      'main',
+      'feature/a',
+      'release/1.2.0',
+      'release/1.9.3',
+      'zeta'
+    ])
+  })
+
+  it('knows dev and master as develop and main', () => {
+    expect(orderPullRequestTargets(['a', 'master', 'dev'], null)).toEqual(['dev', 'master', 'a'])
+  })
+
+  it('compares release versions with a v prefix number by number', () => {
+    expect(orderPullRequestTargets(['release/v0.9.0', 'release/v0.10.0'], null)[0]).toBe('release/v0.10.0')
+  })
+
+  it("uses git-flow's branch names when it is set up", () => {
+    const gitFlow = { ...defaultGitFlowConfig, mainBranch: 'production', developBranch: 'integration', releasePrefix: 'rel/' }
+
+    expect(orderPullRequestTargets(['develop', 'main', 'production', 'rel/2.0', 'release/9.0', 'integration'], gitFlow)).toEqual([
+      'integration',
+      'rel/2.0',
+      'production',
+      'develop',
+      'main',
+      'release/9.0'
+    ])
+  })
+
+  it('leaves targets alone when none is a usual one', () => {
+    expect(orderPullRequestTargets(['b', 'a'], null)).toEqual(['b', 'a'])
+    expect(orderPullRequestTargets([], null)).toEqual([])
   })
 })

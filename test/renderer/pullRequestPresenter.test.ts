@@ -46,12 +46,31 @@ describe('PullRequestPresenter', () => {
       description: 'Opens the page that creates a pull request for topic in your browser.',
       label: 'Merge into',
       options: [
-        { value: 'main', label: 'origin/main' },
-        { value: 'release/1.0', label: 'origin/release/1.0' }
+        { value: 'release/1.0', label: 'origin/release/1.0' },
+        { value: 'main', label: 'origin/main' }
       ],
       initial: 'main',
+      searchable: true,
       confirmLabel: 'Create pull request'
     })
+  })
+
+  it('offers develop, the newest release and main before the other branches', () => {
+    const repository = repositoryView({
+      branches: [branch('topic')],
+      remotes: ['origin'],
+      remoteBranches: ['origin/bugfix/x', 'origin/develop', 'origin/main', 'origin/release/1.9.0', 'origin/release/1.10.0', 'origin/topic']
+    })
+
+    presenter.start(repository, 'topic')
+
+    expect(view.choice?.options.map((option) => option.value)).toEqual([
+      'develop',
+      'release/1.10.0',
+      'main',
+      'bugfix/x',
+      'release/1.9.0'
+    ])
   })
 
   it('says when the branch is pushed first, and suggests the git-flow target', () => {

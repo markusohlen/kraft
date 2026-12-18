@@ -2,6 +2,7 @@ import { layoutCommitGraph } from '../domain/commitGraph'
 import { defaultDiffOptions, type DiffOptions } from '../domain/diff'
 import { hasUncommittedChanges, type Commit, type FileChange } from '../domain/entities'
 import type { GitFlowBranchType, GitFlowConfig } from '../domain/gitFlow'
+import type { ResetMode } from '../domain/reset'
 import {
   checkoutBranch,
   checkoutRemoteBranch,
@@ -13,8 +14,10 @@ import {
   mergeIntoCurrent,
   pullCurrent,
   pushCurrent,
-  rebaseCurrentOnto
+  rebaseCurrentOnto,
+  resetBranchToRemote
 } from './branchOperations'
+import { checkoutCommit, resetCurrentBranch, revertCommit } from './commitOperations'
 import { loadMergeConflict, resolveMergeConflict } from './conflictOperations'
 import {
   finishGitFlowBranch,
@@ -184,6 +187,14 @@ export class KraftService implements KraftApi {
     return this.afterBackgroundFetch(() => checkoutRemoteBranch(this.requireRepository(), remoteBranch))
   }
 
+  checkoutCommit(sha: string) {
+    return checkoutCommit(this.requireRepository(), sha)
+  }
+
+  resetBranchToRemote(remoteBranch: string) {
+    return this.afterBackgroundFetch(() => resetBranchToRemote(this.requireRepository(), remoteBranch))
+  }
+
   createBranch(name: string, startPoint: string) {
     return createAndCheckoutBranch(this.requireRepository(), name, startPoint)
   }
@@ -206,6 +217,14 @@ export class KraftService implements KraftApi {
 
   cherryPick(sha: string) {
     return cherryPick(this.requireRepository(), sha)
+  }
+
+  revertCommit(sha: string) {
+    return revertCommit(this.requireRepository(), sha)
+  }
+
+  resetCurrentBranch(sha: string, mode: ResetMode): Promise<void> {
+    return resetCurrentBranch(this.requireRepository(), sha, mode)
   }
 
   squashPlan(shas: string[]) {

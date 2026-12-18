@@ -1,4 +1,5 @@
 import type { DiffOptions } from '../domain/diff'
+import type { ResetMode } from '../domain/reset'
 import type { Branch, Commit, FileChange, Stash, WorkingTreeStatus } from '../domain/entities'
 
 export interface MergeOptions {
@@ -84,12 +85,18 @@ export interface GitRepository {
   branchExists(name: string): Promise<boolean>
   checkout(branch: string): Promise<void>
   checkoutTracking(localName: string, remoteBranch: string): Promise<void>
+  /** Checks out a commit without any branch (a detached HEAD). */
+  checkoutDetached(sha: string): Promise<void>
   /** Commits only `branch` has (`ahead`) and only `other` has (`behind`). */
   aheadBehind(branch: string, other: string): Promise<{ ahead: number; behind: number }>
   /** Moves the checked-out branch forward to `target`; fails unless that is a fast-forward. */
   fastForward(target: string): Promise<void>
   createBranch(name: string, startPoint: string): Promise<void>
   deleteBranch(name: string, force: boolean): Promise<void>
+  /** Points a branch that is not checked out at `target`, wherever it pointed before. */
+  moveBranch(name: string, target: string): Promise<void>
+  /** Moves HEAD (and its branch) to `target`; `mode` says what happens to the index and the working tree. */
+  reset(target: string, mode: ResetMode): Promise<void>
   /** Deletes `branch` on `remote`, along with its remote-tracking branch. */
   deleteRemoteBranch(remote: string, branch: string): Promise<void>
   merge(branch: string, options: MergeOptions): Promise<void>
@@ -102,6 +109,9 @@ export interface GitRepository {
   cherryPick(sha: string, mainline: number | null): Promise<void>
   isCherryPickInProgress(): Promise<boolean>
   abortCherryPick(): Promise<void>
+  /** Commits the opposite of the changes of `sha` on HEAD; `mainline` is the parent number a merge commit is compared with. */
+  revert(sha: string, mainline: number | null): Promise<void>
+  isRevertInProgress(): Promise<boolean>
   createTag(name: string, message: string): Promise<void>
 
   stashes(): Promise<Stash[]>
